@@ -7,7 +7,9 @@ electronLanguages: [en-US, fa]
 win:
   target: [{ target: nsis, arch: [x64] }]
   icon: icon.ico
-  requestedExecutionLevel: requireAdministrator
+  # The app elevates itself at startup. Demanding it in the manifest breaks Chromium's sandboxed
+  # child processes on machines where UAC is turned off.
+  requestedExecutionLevel: asInvoker
   artifactName: Gozar-Setup-${version}.${ext}
 nsis:
   # Program Files is writable by administrators only, which matters for an app that runs elevated.

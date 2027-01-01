@@ -251,6 +251,18 @@ async function addApps(paths, route) {
   }
 }
 
+// Starts an elevated copy and quits this one. Rejects if the user declines the Windows prompt.
+async function relaunchAdmin() {
+  const q = (s) => `'${s.replace(/'/g, "''")}'`;
+  const args = app.isPackaged ? '--elevated' : `"${app.getAppPath()}"`;
+  app.releaseSingleInstanceLock();
+  try { await powershell(`Start-Process -FilePath ${q(process.execPath)} -ArgumentList ${q(args)} -Verb RunAs`, 60000); } catch {
+    app.requestSingleInstanceLock();
+    throw new Error('دسترسی مدیر داده نشد');
+  }
+  quitting = true; app.quit();
+}
+
 // ---------- ipc ----------
 const validRoute = (r) => r === 'direct' || r === 'block' || state.profiles.some((p) => p.id === r);
 const api = {
@@ -258,13 +270,7 @@ const api = {
   checkUpdate: () => updater.check(),
   installUpdate: () => updater.install(),
   connect, disconnect,
-  relaunchAdmin: () => {
-    const q = (s) => `'${s.replace(/'/g, "''")}'`;
-    const args = app.isPackaged ? '' : ` -ArgumentList ${q(`"${app.getAppPath()}"`)}`;
-    app.releaseSingleInstanceLock();
-    return powershell(`Start-Process -FilePath ${q(process.execPath)}${args} -Verb RunAs`, 60000)
-      .then(() => { quitting = true; app.quit(); }, () => { app.requestSingleInstanceLock(); throw new Error('دسترسی مدیر داده نشد'); });
-  },
+  relaunchAdmin,
   importText: async (text) => {
     text = String(text || '').trim();
     let r, added = 0;
@@ -435,6 +441,10 @@ app.whenReady().then(async () => {
   app.setAppUserModelId('app.gozar');
   loadState();
   isAdmin = await new Promise((r) => { const c = spawn('fltmc', [], { windowsHide: true, stdio: 'ignore' }); c.on('error', () => r(false)); c.on('exit', (code) => r(code === 0)); });
+  // A tunnel needs administrator rights. Ask once; if declined, the app still opens and explains.
+  if (!isAdmin && app.isPackaged && !process.argv.includes('--elevated')) {
+    try { await relaunchAdmin(); return; } catch { /* declined */ }
+  }
   await killOrphan();
   tray = new Tray(nativeImage.createFromPath(ICON).resize({ width: 16, height: 16 }));
   tray.on('click', showWindow);
