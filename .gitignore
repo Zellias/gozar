@@ -1,0 +1,13 @@
+node_modules/
+app/core/
+dist/
+dist-installer/
+dist-old/
+dl-*/
+fetch.ps1
+.claude/
+*.log
+# Never commit servers, subscriptions or saved state.
+*.ovpn
+state*.bin
+.env*

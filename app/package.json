@@ -1,0 +1,27 @@
+{
+  "name": "gozar",
+  "productName": "Gozar",
+  "version": "1.0.0",
+  "description": "Per-app VPN bridge: V2Ray, OpenVPN or direct",
+  "main": "src/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "core": "node tools/fetch-core.mjs",
+    "test": "node --test test/*.test.js",
+    "dist": "electron-builder --win --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
+  "author": "Zellias",
+  "homepage": "https://github.com/Zellias/gozar",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Zellias/gozar.git"
+  }
+}

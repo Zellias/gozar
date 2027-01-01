@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'">
+<title>گذر</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-status="off">
+<header class="bar">
+  <span class="brand">گذر</span>
+  <nav role="tablist">
+    <button role="tab" data-page="board" aria-selected="true" data-icon="route:duo">مسیرها</button>
+    <button role="tab" data-page="servers" aria-selected="false" data-icon="server:duo">سرورها</button>
+    <button role="tab" data-page="live" aria-selected="false" data-icon="pulse-2:duo">ترافیک زنده</button>
+    <button role="tab" data-page="settings" aria-selected="false" data-icon="settings:duo">تنظیمات</button>
+  </nav>
+</header>
+
+<section class="status">
+  <button id="power" class="power" aria-pressed="false" aria-label="وصل شدن" data-icon="power"></button>
+  <div class="state">
+    <h1 id="state-title">خاموش</h1>
+    <p id="state-sub"></p>
+  </div>
+  <dl class="rates" id="rates" hidden>
+    <div><dt data-icon="arrow-down">دریافت</dt><dd id="r-down" dir="ltr">0 KB/s</dd></div>
+    <div><dt data-icon="arrow-up">ارسال</dt><dd id="r-up" dir="ltr">0 KB/s</dd></div>
+  </dl>
+  <button id="apply" class="btn primary" hidden data-icon="check-circle">اعمال تغییرات</button>
+</section>
+<div id="update" class="notice update" hidden>
+  <span data-icon="cloud-download:duo" id="update-text"></span>
+  <button class="btn primary" id="update-go" data-icon="refresh">آپدیت کن</button>
+</div>
+<div id="admin" class="notice" hidden>
+  <span data-icon="shield-warning:duo">ساختن کارت شبکه‌ی مجازی دسترسی مدیر ویندوز می‌خواد.</span>
+  <button class="btn" id="relaunch" data-icon="shield-user">اجرا با دسترسی مدیر</button>
+</div>
+
+<main>
+  <section id="page-board" class="page">
+    <div class="page-head">
+      <h2>هر برنامه روی خط خودش</h2>
+      <button class="btn" id="add-app" data-icon="widget-add">افزودن برنامه</button>
+    </div>
+    <div id="lanes"></div>
+  </section>
+
+  <section id="page-servers" class="page" hidden>
+    <div class="adders">
+    <form class="import" id="sub-form">
+      <h2 data-icon="cloud-download:duo">سابسکریپشن</h2>
+      <label>لینک<input id="sub-url" type="url" dir="ltr" spellcheck="false" autocomplete="off" placeholder="https://…" required></label>
+      <label>اسم (اختیاری)<input id="sub-name" autocomplete="off" maxlength="60"></label>
+      <div class="row"><button class="btn primary" type="submit" id="sub-go" data-icon="add-circle"><span>افزودن سابسکریپشن</span></button></div>
+    </form>
+    <div class="import">
+      <h2 data-icon="server-square:duo">کانفیگ تکی</h2>
+      <label for="import-text">لینک کانفیگ، JSON یا متن فایل ovpn</label>
+      <textarea id="import-text" dir="ltr" rows="3" spellcheck="false" placeholder="vless://…  vmess://…  trojan://…  ss://…  hy2://…"></textarea>
+      <div class="row">
+        <button class="btn primary" id="import-go" data-icon="add-circle">افزودن</button>
+        <button class="btn" id="import-paste" data-icon="clipboard-paste">از کلیپ‌بورد</button>
+        <button class="btn" id="import-file" data-icon="folder-open">فایل ovpn یا json</button>
+      </div>
+    </div>
+    </div>
+    <div id="servers"></div>
+  </section>
+
+  <section id="page-live" class="page" hidden>
+    <div class="page-head"><h2>الان کی از کجا رد می‌شه</h2></div>
+    <div id="conns"></div>
+    <details id="log-box"><summary data-icon="document-text">گزارش هسته</summary>
+      <button class="btn" id="copy-log" data-icon="copy">کپی گزارش</button>
+      <pre id="log" dir="ltr" tabindex="0"></pre>
+    </details>
+  </section>
+
+  <section id="page-settings" class="page" hidden>
+    <form id="settings" class="settings">
+      <label class="switch"><input type="checkbox" name="hideFromCapture"><span><b>پنهان از ضبط و استریم</b><small>پنجره‌ی گذر توی OBS و اسکرین‌شات دیده نمی‌شه.</small></span></label>
+      <label class="switch"><input type="checkbox" name="closeToTray"><span><b>با بستن پنجره روشن بمونه</b><small>برنامه کنار ساعت ویندوز می‌مونه. برای خروج کامل، روی آیکنش راست‌کلیک کن.</small></span></label>
+      <label class="switch"><input type="checkbox" name="fakeIp"><span><b>DNS جدا برای هر برنامه (FakeIP)</b><small>اسم سایت از همون مسیرِ برنامه پرسیده می‌شه. فقط اگه برنامه‌ای باهاش مشکل داشت خاموشش کن؛ در اون حالت DNS همه از اولین سرور رد می‌شه.</small></span></label>
+      <label class="field"><b>DNS خط مستقیم</b><small>auto یعنی همون DNS کارت شبکه‌ات.</small><input name="directDns" dir="ltr" spellcheck="false"></label>
+      <label class="field"><b>DNS داخل تونل</b><small>از خود سرور پرسیده می‌شه، نه از اینترنت خونه.</small><input name="remoteDns" dir="ltr" spellcheck="false"></label>
+      <button class="btn primary" type="submit" data-icon="diskette">ذخیره</button>
+    </form>
+    <div class="version"><span id="version"></span><button class="btn small" id="update-check" data-icon="refresh">بررسی آپدیت</button></div>
+    <p class="credit">آیکن‌ها: <bdi>Solar Icon Set</bdi> کار <bdi>480 Design</bdi> با مجوز <bdi>CC BY 4.0</bdi>. فونت: وزیرمتن با مجوز <bdi>OFL</bdi>.</p>
+  </section>
+</main>
+
+<dialog id="app-dialog" aria-labelledby="app-dialog-title">
+  <div class="dlg-head"><h2 id="app-dialog-title">افزودن برنامه</h2><button class="x" data-close aria-label="بستن" data-icon="close"></button></div>
+  <div class="row">
+    <span class="search" data-icon="magnifier"><input id="app-search" type="search" placeholder="جستجوی اسم برنامه" aria-label="جستجوی برنامه"></span>
+    <select id="app-route" aria-label="مسیر"></select>
+  </div>
+  <div id="app-list" class="app-list"></div>
+  <div class="row end"><button class="btn" id="app-browse" data-icon="folder-open">انتخاب فایل exe</button><button class="btn primary" id="app-add" disabled data-icon="add-circle">افزودن</button></div>
+</dialog>
+
+<dialog id="edit-dialog" class="small"><form method="dialog" id="edit-form"></form></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="icons.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

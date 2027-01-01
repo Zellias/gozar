@@ -1,0 +1,17 @@
+appId: app.gozar
+productName: Gozar
+directories: { output: ../dist-installer }
+files: [src/**, package.json]
+extraResources: [{ from: core, to: core }]
+electronLanguages: [en-US, fa]
+win:
+  target: [{ target: nsis, arch: [x64] }]
+  icon: icon.ico
+  requestedExecutionLevel: requireAdministrator
+  artifactName: Gozar-Setup-${version}.${ext}
+nsis:
+  # Program Files is writable by administrators only, which matters for an app that runs elevated.
+  oneClick: true
+  perMachine: true
+  deleteAppDataOnUninstall: false
+publish: { provider: github, owner: Zellias, repo: gozar }
