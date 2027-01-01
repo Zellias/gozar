@@ -19,26 +19,33 @@ const until = async (what, fn, ms = 90000) => {
   for (const end = Date.now() + ms; Date.now() < end; await sleep(500)) { try { const v = await fn(); if (v) return v; } catch { /* not yet */ } }
   throw new Error(`timeout: ${what}`);
 };
+const step = (s) => console.log(`${new Date().toISOString().slice(11, 19)} ${s}`);
 const wanted = fs.readFileSync(path.join(newDir, 'latest.yml'), 'utf8').match(/^version: (.+)$/m)[1].trim();
 
+const chromeLog = path.join(os.tmpdir(), 'gozar-chrome.log');
+process.on('exit', (c) => { if (c) try { console.log('--- app log\n' + fs.readFileSync(chromeLog, 'utf8').slice(-5000)); } catch { /* none */ } });
 async function open() {
-  spawn(EXE, ['--remote-debugging-port=9333'], { detached: true, stdio: 'ignore' }).unref();
+  const child = spawn(EXE, ['--remote-debugging-port=9333', '--enable-logging=file', `--log-file=${chromeLog}`], { detached: true, stdio: 'ignore' });
+  child.on('error', (e) => console.log('app start:', e.message));
+  child.on('exit', (code) => step(`app process ended with code ${code}`));
+  child.unref();
   const page = await until('app window', async () => (await (await fetch('http://127.0.0.1:9333/json')).json()).find((t) => t.type === 'page'));
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
   let id = 0;
   const wait = new Map();
+  ws.onclose = () => { step('page closed'); for (const f of wait.values()) f({ result: { exceptionDetails: { exception: { description: 'page closed' } } } }); };
   ws.onmessage = (m) => { const d = JSON.parse(m.data); wait.get(d.id)?.(d); };
   const run = (expression) => new Promise((resolve, reject) => {
     const n = ++id;
     wait.set(n, (d) => (d.result?.exceptionDetails ? reject(new Error(d.result.exceptionDetails.exception?.description || 'page error')) : resolve(d.result?.result?.value)));
     ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }));
   });
+  step('page connected');
   await until('page script', () => run("document.querySelector('#version')?.textContent.length > 0"));
   return { run, call: (name, ...a) => run(`gozar.call(${[name, ...a].map((x) => JSON.stringify(x)).join(',')})`) };
 }
 
-const step = (s) => console.log(`${new Date().toISOString().slice(11, 19)} ${s}`);
 setTimeout(() => {
   console.error('stuck; processes:\n', ps("Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'gozar|setup|sing-box|xray|^un_|^au_|powershell|fltmc' } | ForEach-Object { \"$($_.ProcessId) $($_.ParentProcessId) $($_.CommandLine)\" }"));
   process.exit(1);
