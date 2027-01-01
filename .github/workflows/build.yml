@@ -33,7 +33,9 @@ jobs:
       - name: Build installer
         run: npm run dist
       - name: Build an old version for the update test
-        run: npx electron-builder --win --publish never -c.extraMetadata.version=0.0.1 -c.directories.output=../dist-old -c.publish.provider=generic -c.publish.url=http://127.0.0.1:8099
+        run: |
+          sed 's#^publish:.*#publish: { provider: generic, url: "http://127.0.0.1:8099" }#' electron-builder.yml > "$RUNNER_TEMP/old.yml"
+          npx electron-builder --win --publish never --config "$RUNNER_TEMP/old.yml" -c.extraMetadata.version=0.0.1 -c.directories.output=../dist-old
       - name: Install, update, and tunnel for real
         run: node tools/e2e.mjs ../dist-old/Gozar-Setup-0.0.1.exe ../dist-installer
         timeout-minutes: 10
