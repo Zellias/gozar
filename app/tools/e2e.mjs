@@ -12,7 +12,7 @@ if (!process.env.CI) throw new Error('This installs and removes the real app; ru
 const [oldSetup, newDir] = process.argv.slice(2).map((p) => path.resolve(p));
 const EXE = path.join(process.env.ProgramFiles, 'Gozar', 'Gozar.exe');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const ps = (c) => execFileSync('powershell', ['-NoProfile', '-Command', c], { encoding: 'utf8' }).trim();
+const ps = (c) => execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', c], { encoding: 'utf8', timeout: 60000, stdio: ['ignore', 'pipe', 'inherit'] }).trim();
 const version = () => ps(`(Get-Item '${EXE}').VersionInfo.ProductVersion`).split('.').slice(0, 3).join('.');
 const running = () => Number(ps('@(Get-Process Gozar -ErrorAction SilentlyContinue).Count'));
 const until = async (what, fn, ms = 90000) => {
@@ -38,6 +38,12 @@ async function open() {
   return { run, call: (name, ...a) => run(`gozar.call(${[name, ...a].map((x) => JSON.stringify(x)).join(',')})`) };
 }
 
+const step = (s) => console.log(`${new Date().toISOString().slice(11, 19)} ${s}`);
+setTimeout(() => {
+  console.error('stuck; processes:\n', ps("Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'gozar|setup|sing-box|xray|^un_|^au_|powershell|fltmc' } | ForEach-Object { \"$($_.ProcessId) $($_.ParentProcessId) $($_.CommandLine)\" }"));
+  process.exit(1);
+}, 480000).unref();
+
 // ---------- update ----------
 let tamper = true;
 const web = http.createServer((q, r) => {
@@ -49,14 +55,18 @@ const web = http.createServer((q, r) => {
   r.end(b);
 }).listen(8099, '127.0.0.1');
 
-execFileSync(oldSetup, ['/S']);
+step('install the old version');
+execFileSync(oldSetup, ['/S'], { stdio: 'ignore', timeout: 180000 });
 await until('old version installed', () => fs.existsSync(EXE));
 assert.equal(version(), '0.0.1');
+step('open it');
 let app = await open();
+step('check for updates');
 assert.equal((await app.call('checkUpdate')).version, wanted);
 assert.equal(await app.run("!document.querySelector('#update').hidden && !document.querySelector('#update-go').hidden"), true);
 console.log('ok: the update button is shown');
 
+step('press update with a tampered file');
 await assert.rejects(app.call('installUpdate'), /سالم نبود/);
 assert.equal(version(), '0.0.1');
 assert.ok(running() > 0);
@@ -64,6 +74,7 @@ console.log('ok: a tampered download is refused');
 
 tamper = false;
 await app.run("document.querySelector('#update-go').click()");
+step('wait for the swap');
 await until('new version on disk', () => version() === wanted, 180000);
 await until('app restarted by itself', () => running() > 0);
 console.log(`ok: updated to ${wanted} and restarted`);

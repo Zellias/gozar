@@ -27,7 +27,10 @@ function createUpdater({ notify, log, stopCore }) {
 
   const busy = () => ['checking', 'downloading', 'installing'].includes(state.phase);
 
-  async function check(quiet) {
+  let running = null;
+  const check = (quiet) => (running ||= look(quiet).finally(() => { running = null; }));
+
+  async function look(quiet) {
     if (busy()) return state;
     const before = state;
     set({ phase: 'checking' });
